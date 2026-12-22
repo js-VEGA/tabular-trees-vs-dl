@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.env
+.ipynb_checkpoints/
+data/
+.DS_Store
+Thumbs.db
+# 공개 레포에 올리면 안 되는 로컬 경로 메모
+docs/local-sources.md
