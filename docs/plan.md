@@ -2,18 +2,18 @@
 
 - 논문: Grinsztajn, Oyallon, Varoquaux. *Why do tree-based models still outperform deep learning on typical tabular data?* NeurIPS 2022 Datasets and Benchmarks, arXiv 2207.08815
 - 보조 논문: Gorishniy et al. *Revisiting Deep Learning Models for Tabular Data* (FT-Transformer), NeurIPS 2021
-- 레포: `js-VEGA/tabular-trees-vs-dl` (public). 내 공모전 데이터 부분은 공개 확인 전까지 별도 private 레포 또는 로컬
+- 레포: `js-VEGA/tabular-trees-vs-dl` (public). 코드와 결과만 올리고, 내 공모전 데이터 파일은 공개 확인 전까지 커밋하지 않는다
 - proofbook 연결: `papers: [grinsztajn-2022, ft-transformer-2021]`, 관광 데이터랩 프로젝트가 이 프로젝트를 가리키는 연결(`extends`)
 
 ## 왜 이 프로젝트인가
-관광 데이터랩 워케이션 지수에서 "소규모 정형 데이터라 Transformer 대신 트리+SHAP"을 골랐다. 그 판단의 근거가 이 논문이었다. 이번에는 논문을 읽는 데서 그치지 않고, (1) 논문의 핵심 결과를 작게 다시 만들고, (2) 논문이 제시한 원인을 직접 실험하고, (3) 내 공모전 데이터에서도 같은 결론이 나오는지 숫자로 확인한다.
+관광 데이터랩 워케이션 지수에서 "소규모 정형 데이터라 Transformer 대신 트리+SHAP"을 골랐다. 그 판단의 근거가 이 논문이었다. 이번에는 논문을 읽는 데서 그치지 않고, 내 공모전 데이터에서 그 판단이 맞았는지 누수 없는 평가로 확인한다. 논문 재현 확장은 뒤로 미뤘다(결정 기록 0001).
 
 ## 질문
-1. 같은 튜닝 예산에서 트리 모델(RF, XGBoost)이 MLP·FT-Transformer보다 나은가? (논문 재현)
-2. 왜 그런가? 논문이 든 원인 중 두 가지를 직접 확인한다.
-   - 무의미한 feature에 MLP가 더 약한가?
-   - 데이터를 무작위로 회전하면 트리가 손해를 보고 MLP는 그대로인가? (트리는 축에 맞춰 자르고, MLP는 회전에 무관한 구조라서)
-3. 내 공모전 데이터에서도 같은 결론인가? 그때 트리를 고른 판단은 맞았나?
+1. 누수를 없앤 분할과 같은 튜닝 예산에서 트리 모델(LightGBM, RandomForest)이 MLP보다 나은가? 그때 트리를 고른 판단은 맞았나?
+2. 세 모델은 baseline(성장률 0, 학습 데이터 평균)보다 나은가?
+3. 기존 설계의 성능은 라벨 겹침과 feature 누수에 각각 얼마나 기댔나? (LightGBM 2×2)
+
+논문이 든 원인(무의미한 feature, 무작위 회전)의 직접 실험은 재현 확장(A)과 함께 미룬다. 방향만 `reference/`의 작은 재현에서 확인했다.
 
 ## 범위 (결정 기록 0001로 확정)
 | 항목 | 내용 |
@@ -27,12 +27,12 @@
 | 튜닝 | 모델마다 random search 20회, 학습 데이터 안의 GroupKFold로만 |
 | 반복 | 시드 3개 |
 | 지표 | MAE. 모델 간 차이는 지역 부트스트랩 95% 신뢰구간 |
-| 비교 | LightGBM 누수 있음/없음 |
+| 비교 | LightGBM 2×2: (기존 분할 / 매월 재학습) × (feature 80 / 58) |
 | 미룸 | 벤치마크 재현 확장, FT-Transformer (작은 재현은 `reference/`) |
 
 ## 직접 쓸 것 / 맡길 것
-- 직접: MLP 모델 클래스, FT-Transformer의 feature tokenizer와 [CLS] 토큰 부분, 무작위 회전 변환(직교 행렬 생성과 적용)
-- 맡김: 데이터 다운로드·전처리, 튜닝 루프, 결과 CSV 저장, 그림
+- 직접: MLP 모델 클래스 (`src/mlp.py`)
+- 맡김: 데이터 로딩·전처리, 학습 루프, baseline, 튜닝 루프, 부트스트랩, 결과 CSV 저장, 그림
 
 ## 완료 기준
 - [ ] README 첫 화면: headline, 결과표, 대표 그림
@@ -43,4 +43,4 @@
 - [ ] 결정 기록 1장 이상
 
 ## headline 형식 (숫자는 실험 후)
-"데이터셋 3개 중 X개에서 XGBoost 우세, 무의미 feature를 섞으면 MLP −Y%p · 트리 −Z%p"
+"누수 없는 분할에서 MLP − LightGBM MAE 차이 X (95% CI [a, b]). 기존 설계의 MAE는 라벨 겹침으로 Y, feature 누수로 Z만큼 달라졌다"
