@@ -49,6 +49,27 @@ features:
 
 tuning:
   n_iter: 20
+  space:   # 결과를 보기 전에 고정
+    lightgbm:
+      n_estimators: {choice: [100, 300, 600, 1000]}
+      learning_rate: {loguniform: [0.01, 0.2]}
+      num_leaves: {choice: [7, 15, 31, 63]}
+      min_child_samples: {choice: [5, 10, 20, 40, 80]}
+      colsample_bytree: {uniform: [0.5, 1.0]}
+      subsample: {uniform: [0.6, 1.0]}
+      reg_lambda: {loguniform: [0.001, 10.0]}
+    random_forest:
+      n_estimators: {choice: [300]}
+      max_features: {uniform: [0.2, 1.0]}
+      min_samples_leaf: {choice: [1, 3, 5, 10, 20]}
+    mlp:
+      hidden_dim: {choice: [64, 128, 256]}
+      n_layers: {choice: [1, 2, 3]}
+      dropout: {uniform: [0.0, 0.5]}
+      lr: {loguniform: [0.0001, 0.01]}
+      weight_decay: {loguniform: [0.000001, 0.01]}
+      batch_size: {choice: [64, 128, 256]}
+      epochs: {choice: [30, 100, 200]}
 seeds: [0, 1, 2]
 bootstrap:
   n_resamples: 10000

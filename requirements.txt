@@ -1,0 +1,8 @@
+# CPU용 torch: pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+numpy==2.5.2
+pandas==3.0.5
+PyYAML==6.0.3
+scikit-learn==1.9.0
+lightgbm==4.7.0
+matplotlib==3.11.1
+torch==2.16.0
