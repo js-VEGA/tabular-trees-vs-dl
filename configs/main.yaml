@@ -1,0 +1,54 @@
+# 결정 기록: docs/decisions/0001-reproduction-scope.md
+data:
+  path: data/master_modeling_table.csv   # 커밋하지 않는다 (.gitignore)
+  region_col: 지역명_full
+  month_col: 기준연월
+  level_col: y
+  categorical: [광역지자체명]
+
+split:
+  test_origins: [202501, 202502, 202503, 202504, 202505, 202506]
+  horizon: 12          # 라벨이 내다보는 개월 수 = 학습/테스트 간격
+  group_folds: 5
+  leaky_train_max: 202412   # "누수 있음" 조건에서만 사용
+
+features:
+  n_all: 80
+  n_clean: 58
+  drop_exact: [지역명, 지역명_full, SGG_CD, 기준연월, 연, 정적_기준기간, period_bucket,
+               외국인_1위국가, 거주_역외최대광역, 동일광역_최대유입기초, y, 방문자수_연인원,
+               y_lead_mean_1_6, glog_mean_1_6, 방문_2030_비중, 방문_60세이상_비중, 방문_남성_비중,
+               외국인_1위국가_비중, 외국인_상위3_비중합, 외국인_중국_비중, 외국인_일본_비중,
+               base12_fwd, base12_bwd, g12, persist12]
+  drop_prefix: [y_lead_, glog_, resid_]
+  leaky:
+    # 테스트 라벨 기간의 스냅샷(202501_202606)을 모든 시점에 붙인 값
+    - 유입광역수
+    - 유입기초수
+    - 동일광역_기초수
+    - 동일광역_최대유입기초_비율
+    - 동일광역_상위3비율합
+    - 동일광역_HHI
+    - 거주_수도권_비중
+    - 거주_동일광역_비중
+    - 거주_광역HHI
+    - 거주_역외최대광역_비중
+    - 방문_30km미만_비중
+    - 방문_190km이상_비중
+    - 외지인_숙박관심비율
+    - 숙박관심_외지인현지인차
+    - 소비_숙박업_비중
+    - 소비_식음료업_비중
+    - 소비_쇼핑업_비중
+    - 소비_여가서비스업_비중
+    - 소비_2030_비중
+    - 소비_60세이상_비중
+    # 18개월 구간 값이라 뒤 시점 데이터가 섞임
+    - 분기_평균체류시간
+    - 분기_평균숙박일수
+
+tuning:
+  n_iter: 20
+seeds: [0, 1, 2]
+bootstrap:
+  n_resamples: 10000
