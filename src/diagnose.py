@@ -2,6 +2,7 @@
 
 - 지역 평가에 baseline "같은 달 평균": 학습 fold 지역들의 같은 달 g12 평균
 - 시간 평가의 테스트 원점별 Spearman 상관 (지역 89개의 순위), 시드별로 구해 평균
+- 지역 평가의 원점 월별 Spearman 상관. 같은 달 안에서도 지역마다 예측한 fold 모델이 다르다.
 results/compare_search.csv의 선택된 params로 다시 학습하므로 탐색은 하지 않는다.
 results/diag_*.csv에는 집계값만 쓴다.
 """
@@ -41,6 +42,18 @@ def refit(df, feats, cfg, search, evaluation, parts):
     return preds
 
 
+def spearman_by_month(months, y, preds, test):
+    """test 행을 월별로 묶어 (월, 모델)마다 시드별 Spearman 상관의 평균."""
+    out = []
+    for month in np.unique(months[test]):
+        rows = test[months[test] == month]
+        for name, P in preds.items():
+            rho = [pd.Series(p[rows]).corr(pd.Series(y[rows]), method="spearman") for p in P]
+            out.append({"origin": int(month), "model": name, "spearman": float(np.mean(rho)),
+                        "seed_min": float(np.min(rho)), "seed_max": float(np.max(rho)), "n": len(rows)})
+    return pd.DataFrame(out)
+
+
 def main():
     cfg = load_config("configs/main.yaml")
     df, _, feats = load_panel(cfg)
@@ -72,14 +85,9 @@ def main():
         contrasts.append({"contrast": f"{name}-same_month_mean", "mae": float(err.mean()),
                           "diff": diff, "ci_low": lo, "ci_high": hi, "verdict": verdict(lo, hi)})
 
-    spearman = []
-    for origin, _, test in evals["time"]:
-        for name, P in preds["time"].items():
-            rho = [pd.Series(p[test]).corr(pd.Series(y[test]), method="spearman") for p in P]
-            spearman.append({"origin": origin, "model": name, "spearman": float(np.mean(rho)),
-                             "seed_min": float(np.min(rho)), "seed_max": float(np.max(rho)), "n": len(test)})
     save_tables(Path("results"), "diag", [("region_baseline", pd.DataFrame(contrasts)),
-                                          ("spearman", pd.DataFrame(spearman))])
+                                          ("spearman", spearman_by_month(months, y, preds["time"], rows["time"])),
+                                          ("spearman_region", spearman_by_month(months, y, preds["region"], rows["region"]))])
 
 
 if __name__ == "__main__":
