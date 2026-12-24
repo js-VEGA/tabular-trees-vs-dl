@@ -17,6 +17,18 @@ def sample_params(space, rng):
             out[name] = float(rng.uniform(*arg))
         elif kind == "loguniform":
             out[name] = float(np.exp(rng.uniform(*np.log(arg))))
+        elif kind == "int":              # 양 끝 포함
+            out[name] = int(rng.integers(arg[0], arg[1] + 1))
+        elif kind == "int_step":         # 균등 정수를 뽑아 step의 배수로 내림
+            out[name] = int(rng.integers(arg[0], arg[1] + 1)) // arg[2] * arg[2]
+        elif kind == "int_loguniform":
+            out[name] = int(np.rint(np.exp(rng.uniform(*np.log(arg)))))
+        elif kind == "int_normal":       # [평균, 표준편차]
+            out[name] = int(np.rint(rng.normal(*arg)))
+        elif kind == "lognormal":        # [중앙값, 로그 표준편차의 exp]
+            out[name] = float(np.exp(rng.normal(*np.log(arg))))
+        elif kind == "weighted":
+            out[name] = arg["values"][rng.choice(len(arg["values"]), p=arg["p"])]
         else:
             raise ValueError(f"모르는 분포: {kind}")
     return out

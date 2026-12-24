@@ -22,6 +22,24 @@ class SampleTest(unittest.TestCase):
             self.assertTrue(0.0 <= p["u"] <= 1.0)
             self.assertTrue(1e-4 <= p["l"] <= 1e-1)
 
+    def test_integer_kinds_stay_inside_their_range(self):
+        space = {"i": {"int": [1, 3]}, "s": {"int_step": [64, 512, 8]}, "g": {"int_loguniform": [1.5, 50.5]},
+                 "n": {"int_normal": [31, 5]}, "e": {"lognormal": [0.01, 10.0]}}
+        rng = np.random.default_rng(0)
+        draws = [sample_params(space, rng) for _ in range(500)]
+        self.assertEqual({d["i"] for d in draws}, {1, 2, 3})
+        self.assertTrue(all(d["s"] % 8 == 0 and 64 <= d["s"] <= 512 for d in draws))
+        self.assertTrue(all(isinstance(d["g"], int) and 2 <= d["g"] <= 50 for d in draws))
+        self.assertAlmostEqual(np.mean([d["n"] for d in draws]), 31, delta=1)
+        self.assertAlmostEqual(np.median(np.log([d["e"] for d in draws])), np.log(0.01), delta=0.4)
+
+    def test_weighted_choice_follows_the_probabilities_and_keeps_types(self):
+        space = {"w": {"weighted": {"values": [None, 2], "p": [0.1, 0.9]}}}
+        rng = np.random.default_rng(0)
+        draws = [sample_params(space, rng)["w"] for _ in range(1000)]
+        self.assertAlmostEqual(draws.count(None) / 1000, 0.1, delta=0.03)
+        self.assertEqual(set(draws), {None, 2})
+
     def test_unknown_kind_is_rejected(self):
         with self.assertRaises(ValueError):
             sample_params({"a": {"normal": [0, 1]}}, np.random.default_rng(0))
