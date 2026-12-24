@@ -83,6 +83,7 @@ A로 돌아간다. B의 결과와 0001은 그대로 둔다.
 ### 구현과 역할
 - feature tokenizer와 attention은 내가 직접 작성하고 Claude가 검토한다.
 - 학습 루프, 데이터 로딩, 저장, 집계는 Claude가 써도 된다.
+- 변경 기록(2026-12-24): FeatureTokenizer는 안내를 받아 내가 작성했다. MultiheadAttention은 Claude Code가 작성했다.
 
 ### 실행 순서
 1. 직접 작성한 FT-Transformer 검토를 끝낸다.
