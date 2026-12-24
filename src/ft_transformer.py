@@ -19,15 +19,18 @@ class FeatureTokenizer(nn.Module):
         초기화는 0이 아닌 작은 난수 (논문은 균등분포, 범위 1/sqrt(d_token)).
         """
         super().__init__()
-        raise NotImplementedError("직접 구현")
-
+        self.weight = nn.Parameter(torch.empty(n_features, d_token))  # 자리만 잡아. 값은 아래에서 채워
+        self.bias = nn.Parameter(torch.empty(n_features, d_token))
+        bound = d_token ** -0.5                                       # 1/√d_token
+        nn.init.uniform_(self.weight, -bound, bound)                  # 균등분포 난수로 제자리에서 채워
+        nn.init.uniform_(self.bias, -bound, bound)
     def forward(self, x: Tensor) -> Tensor:
         """
         x    : (B, n_features)
         출력 : (B, n_features, d_token). j번째 토큰 = x[:, j] * weight[j] + bias[j]
         """
-        raise NotImplementedError("직접 구현")
-
+        x = x.unsqueeze(-1)                  # (B, n_features) -> (B, n_features, 1)
+        return x * self.weight + self.bias   # (B, n_features, d_token)
 
 class MultiheadAttention(nn.Module):
     """scaled dot-product self-attention (head 여러 개). nn.MultiheadAttention은 쓰지 않는다."""
@@ -40,7 +43,15 @@ class MultiheadAttention(nn.Module):
         dropout은 attention 가중치에 적용한다.
         """
         super().__init__()
-        raise NotImplementedError("직접 구현")
+        if d_token % n_heads != 0:                  # head끼리 폭을 똑같이 못 나누면 만들지 마
+            raise ValueError(f"d_token {d_token}이 n_heads {n_heads}로 나누어떨어지지 않는다")
+        self.n_heads = n_heads                      # head 개수
+        self.d_head = d_token // n_heads            # head 하나의 폭 = d_token / n_heads
+        self.q = nn.Linear(d_token, d_token)        # 질문 만드는 층. (..., d_token) -> (..., d_token)
+        self.k = nn.Linear(d_token, d_token)        # 색인 만드는 층. shape 같아
+        self.v = nn.Linear(d_token, d_token)        # 내용 만드는 층. shape 같아
+        self.out = nn.Linear(d_token, d_token)      # 합친 head들을 섞는 층. shape 같아
+        self.dropout = nn.Dropout(dropout)          # attention 가중치를 확률적으로 0으로 (학습 때만)
 
     def forward(self, x: Tensor) -> Tensor:
         """
@@ -48,7 +59,20 @@ class MultiheadAttention(nn.Module):
         출력 : (B, T, d_token)
         head마다 softmax(q k^T / sqrt(d_head)) v, head를 이어 붙인 뒤 out을 통과시킨다.
         """
-        raise NotImplementedError("직접 구현")
+        B, T, D = x.shape                           # 배치, 토큰 수, 폭(d_token)
+        split = (B, T, self.n_heads, self.d_head)   # D를 (n_heads, d_head)로 쪼갠 모양
+        # view : 복사 없이 모양만 바꿔. transpose(1, 2) : T축과 head축을 맞바꿔
+        q = self.q(x).view(split).transpose(1, 2)   # (B,T,D) -> (B,T,H,d) -> (B,H,T,d)
+        k = self.k(x).view(split).transpose(1, 2)   # (B,T,D) -> (B,H,T,d)
+        v = self.v(x).view(split).transpose(1, 2)   # (B,T,D) -> (B,H,T,d)
+        # @ : 마지막 두 축끼리 행렬곱. 앞 축(B,H)은 각각 따로 계산돼
+        score = q @ k.transpose(-2, -1) / self.d_head ** 0.5  # (B,H,T,d) @ (B,H,d,T) -> (B,H,T,T)
+        weight = score.softmax(dim=-1)              # (B,H,T,T). 토큰마다 "누구를 볼지" 비율, 행 합 1
+        weight = self.dropout(weight)               # (B,H,T,T)
+        mixed = weight @ v                          # (B,H,T,T) @ (B,H,T,d) -> (B,H,T,d)
+        # reshape : transpose 뒤에는 메모리가 안 이어져서 view 대신 써
+        mixed = mixed.transpose(1, 2).reshape(B, T, D)  # (B,H,T,d) -> (B,T,H,d) -> (B,T,D)
+        return self.out(mixed)                      # (B,T,D)
 
 
 class ReGLU(nn.Module):
