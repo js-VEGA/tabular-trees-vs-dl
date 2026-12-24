@@ -2,13 +2,15 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 import torch
 
 from src.repro import (append_row, build_nn, build_tree, draw_configs, estimate_hours, load_config, load_split,
-                       read_rows, run_grid, run_nn, time_grid, check_budget)
+                       read_rows, run_grid, run_nn, time_grid, check_budget, to_json)
+from src.tune import sample_params
 
 CFG = load_config("configs/repro.yaml")
 SMALL = {**CFG, "datasets": ["toy"], "seeds": [0], "conditions": ["base"], "n_iter": 3}
@@ -30,6 +32,16 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(first[0], spec["default"])
             self.assertEqual(first, again)
             self.assertNotEqual(first[1:], other[1:])
+
+    def test_last_bit_differences_between_machines_do_not_change_a_config(self):
+        def nudged(space, rng):
+            return {k: float(np.nextafter(v, 9)) if isinstance(v, float) and v else v
+                    for k, v in sample_params(space, rng).items()}
+
+        for model in CFG["models"]:
+            here = draw_configs(CFG, model, 1)
+            with mock.patch("src.repro.sample_params", nudged):
+                self.assertEqual(to_json(here), to_json(draw_configs(CFG, model, 1)))
 
     def test_every_drawn_config_builds_a_working_model(self):
         rng = np.random.default_rng(0)

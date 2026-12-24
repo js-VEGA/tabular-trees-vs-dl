@@ -14,6 +14,10 @@ data:                 # python -m src.repro --task data
     house_16H: 5e266b8534c894c805a40c413da05e02ac989a7b6d6a6b8bbeb6ca6c48e1d09c
     pol: 29b47a780c3b4b746dbd2f93648cfc2b20a97649fe82b2fe9ffae64e08de75b1
 
+splits:               # 기준값은 PC에서 만든다: python -m src.repro --task splits-write
+  path: configs/repro_splits.json
+  tolerance: 1.0e-8   # 입력 가중합의 허용 절대 오차. 라벨은 정확히 같아야 한다
+
 training:             # MLP와 FT-Transformer 공통
   max_epochs: 300
   patience: 40

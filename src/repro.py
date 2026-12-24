@@ -1,9 +1,10 @@
 """재현 확장(결정 0002)의 실행. 실행 1회가 끝날 때마다 1행을 저장하고, 다시 시작하면 끝난 키를 건너뛴다.
 
 python -m src.repro --task data                       공개 CSV 5개를 받아 sha256을 확인한다
+python -m src.repro --task splits                     분할 20개가 PC 기준값(configs/repro_splits.json)과 같은지 확인한다
 python -m src.repro --task time  --out <Drive 폴더>   T4에서 epoch 시간만 잰다 (accuracy는 계산하지 않음)
-python -m src.repro --task nn    --out <Drive 폴더>   T4 본 실행. 시간 추정이 없거나 상한을 넘으면 거부한다
-python -m src.repro --task trees                      CPU에서 HistGBT와 RandomForest
+python -m src.repro --task nn    --out <Drive 폴더>   T4 본 실행. 시간 추정이 없거나 상한을 넘거나 분할이 다르면 거부한다
+python -m src.repro --task trees                      CPU에서 HistGBT와 RandomForest. 분할이 다르면 거부한다
 python -m src.repro_report                            집계
 """
 import argparse
@@ -20,10 +21,10 @@ import torch
 import yaml
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 
-from reference.repro_small import NTE, NTR, NVAL, load, transform
 from src.ft_transformer import FTTransformer
 from src.mlp import MLP
 from src.nn_train import accuracy, fit
+from src.repro_splits import check_splits, load_split, write_splits
 from src.tune import sample_params
 
 NEURAL, TREES = ["MLP", "FT-Transformer"], ["HistGBT", "RandomForest"]
@@ -38,7 +39,10 @@ def load_config(path):
 def draw_configs(cfg, model, seed):
     """[기본값, 뽑은 설정 n_iter-1개]. 데이터셋과 조건에 상관없이 시드가 같으면 같다."""
     spec, rng = cfg["models"][model], np.random.default_rng(seed)
-    return [spec["default"]] + [sample_params(spec["space"], rng) for _ in range(cfg["n_iter"] - 1)]
+    drawn = [sample_params(spec["space"], rng) for _ in range(cfg["n_iter"] - 1)]
+    # CPU나 운영체제가 다르면 마지막 비트가 달라질 수 있다. 12자리로 맞춰야 이어서 돌 때 같은 설정으로 본다
+    return [spec["default"]] + [{k: float(f"{v:.12g}") if isinstance(v, float) else v for k, v in p.items()}
+                                for p in drawn]
 
 
 def to_json(params):
@@ -46,15 +50,6 @@ def to_json(params):
 
 
 # --- 데이터 ---
-
-def load_split(data_dir, dataset, seed, condition):
-    """{"train"|"val"|"test": (X, y)}. 분할, 정규분위수 변환, 회전은 reference/repro_small.py 그대로."""
-    X, y = load(f"{data_dir}/{dataset}.csv", seed)
-    if [len(a) for a in X] != [NTR, NVAL, NTE]:
-        raise ValueError(f"{dataset}: 행이 모자란다 {[len(a) for a in X]}")
-    X, y = transform((condition, 0), X, y, np.random.RandomState(1000 + seed))
-    return dict(zip(("train", "val", "test"), zip(X, y)))
-
 
 def download(cfg):
     folder = Path(cfg["data"]["dir"])
@@ -230,7 +225,7 @@ def check_budget(cfg, models, path, device):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=["data", "time", "nn", "trees"], required=True)
+    parser.add_argument("--task", choices=["data", "splits", "splits-write", "time", "nn", "trees"], required=True)
     parser.add_argument("--config", default="configs/repro.yaml")
     parser.add_argument("--data", help="CSV 폴더 (기본: configs의 data.dir)")
     parser.add_argument("--out", default="results")
@@ -241,7 +236,12 @@ def main():
     data_dir, timing = args.data or cfg["data"]["dir"], out / "repro_timing.csv"
     if args.task == "data":
         download(cfg)
+    elif args.task == "splits":
+        check_splits(cfg, data_dir)
+    elif args.task == "splits-write":
+        write_splits(cfg, data_dir)
     elif args.task == "trees":
+        check_splits(cfg, data_dir)
         run_grid(cfg, TREES, out / "repro_runs_trees.csv", data_dir, run_tree)
     else:
         if args.device == "cuda" and not torch.cuda.is_available():
@@ -252,6 +252,7 @@ def main():
             print(f"추정 {hours:.1f}시간 (상한 {cfg['training']['max_hours']}시간, 조기 중단 없이 계산)")
         else:
             check_budget(cfg, NEURAL, timing, device_name(args.device))
+            check_splits(cfg, data_dir)
             run_grid(cfg, NEURAL, out / "repro_runs_nn.csv", data_dir,
                      lambda model, params, split, seed: run_nn(cfg, model, params, split, seed, args.device),
                      max_hours=cfg["training"]["max_hours"])
