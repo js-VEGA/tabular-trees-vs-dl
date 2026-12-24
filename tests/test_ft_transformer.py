@@ -1,10 +1,10 @@
-"""src/ft_transformer.py가 통과해야 하는 테스트. 핵심 두 부분을 구현하기 전에는 실패한다."""
+"""src/ft_transformer.py 테스트."""
 import unittest
 
 import torch
 from torch.nn import functional as F
 
-from src.ft_transformer import FeatureTokenizer, FTTransformer, MultiheadAttention
+from src.ft_transformer import Block, FeatureTokenizer, FTTransformer, MultiheadAttention
 
 
 def small(n_features=5, dropout=0.0):
@@ -50,6 +50,22 @@ class AttentionTest(unittest.TestCase):
         x = torch.randn(3, 6, 16)
         torch.testing.assert_close(a(x)[0], a(x[:1])[0])
 
+    def test_biases_start_at_zero_and_weights_do_not(self):
+        a = MultiheadAttention(16, 4, 0.0)
+        for name in ("q", "k", "v", "out"):
+            layer = getattr(a, name)
+            self.assertEqual(layer.bias.abs().sum().item(), 0, name)
+            self.assertGreater(layer.weight.abs().sum().item(), 0, name)
+
+
+class BlockTest(unittest.TestCase):
+    def test_residual_dropout_drops_the_change_but_never_the_input(self):
+        torch.manual_seed(0)
+        x = torch.randn(3, 6, 16)
+        block = Block(16, 4, 20, 0.0, 0.0, residual_dropout=1.0, first=False)
+        torch.testing.assert_close(block.train()(x), x)       # 변화량이 전부 0이 되면 입력만 남아
+        self.assertFalse(torch.allclose(block.eval()(x), x))  # 평가 때는 꺼져
+
 
 class FTTransformerTest(unittest.TestCase):
     def test_output_has_one_number_per_row_even_for_a_batch_of_one(self):
@@ -62,6 +78,20 @@ class FTTransformerTest(unittest.TestCase):
         for name, p in model.named_parameters():
             self.assertIsNotNone(p.grad, name)
             self.assertGreater(p.grad.abs().sum().item(), 0, name)
+
+    def test_cls_token_starts_uniform_within_one_over_sqrt_width(self):
+        torch.manual_seed(0)
+        cls = FTTransformer(5, d_token=512).cls
+        bound = 512 ** -0.5
+        self.assertLessEqual(cls.abs().max().item(), bound)
+        self.assertAlmostEqual(cls.std().item(), bound / 3 ** 0.5, delta=0.1 * bound)  # 균등분포의 표준편차
+
+    def test_residual_dropout_reaches_every_block(self):
+        model = FTTransformer(5, d_token=16, n_blocks=3, n_heads=4, attention_dropout=0.0,
+                              ffn_dropout=0.0, residual_dropout=1.0).train()
+        x = torch.randn(8, 5)
+        # 모든 블록의 변화량이 사라지면 CLS 토큰만 남아 행마다 출력이 같다
+        torch.testing.assert_close(model(x), model(x)[:1].expand(8))
 
     def test_dropout_is_active_only_in_training_mode(self):
         model, x = small(dropout=0.5), torch.randn(16, 5)
