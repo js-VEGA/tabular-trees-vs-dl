@@ -1,0 +1,5 @@
+model,condition,runs,hit_max_epochs,hit_max_share,median_stopped_epoch,median_best_epoch
+FT-Transformer,base,100,8,0.08,95.5,55.5
+FT-Transformer,rot,100,11,0.11,93.0,53.0
+MLP,base,100,17,0.17,70.0,30.0
+MLP,rot,100,20,0.2,69.5,29.5
