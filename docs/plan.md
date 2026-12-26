@@ -33,6 +33,7 @@
 ## 직접 쓸 것 / 맡길 것
 - 직접: MLP 모델 클래스 (`src/mlp.py`)
 - 맡김: 데이터 로딩·전처리, 학습 루프, baseline, 튜닝 루프, 부트스트랩, 결과 CSV 저장, 그림
+- 변경 기록: MLP는 Claude Code가 작성했다
 
 ## 완료 기준
 - [ ] README 첫 화면: headline, 결과표, 대표 그림
