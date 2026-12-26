@@ -1,4 +1,4 @@
-"""MLP 모델. 직접 구현하는 파일. 통과 기준: python -m unittest tests.test_mlp
+"""MLP 모델. 통과 기준: python -m unittest tests.test_mlp
 
 nn.Module 은 C++의 추상 베이스 클래스처럼 상속해서 쓴다. model(x)를 부르면 operator()가
 forward를 부르는 것처럼 동작하고, self.xxx 로 담은 하위 레이어의 파라미터는 자동 등록된다.

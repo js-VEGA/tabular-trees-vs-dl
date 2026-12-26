@@ -58,7 +58,8 @@ python -m src.repro_report --out results_new && python -m src.repro_figure --out
 - [0002 재현 확장](docs/decisions/0002-return-to-reproduction.md): 관광 데이터 결과, 이 재현의 조건과 성공 기준, 판정
 
 ## AI 도구 사용
-- **내가 한 것:** `FeatureTokenizer` 작성(Claude Code의 안내를 받음), 실험 범위, 조건, 성공 기준의 결정과 승인, Colab 본 실행, 논문 그림 24 확인.
+- **내가 한 것:** `FeatureTokenizer` 작성(Claude의 안내를 받음), 실험 범위, 조건, 성공 기준의 결정과 승인, Colab 본 실행.
+- **Claude(별도 대화)가 한 것:** `reference/`의 작은 재현 코드, 데이터 5개 선정, `FeatureTokenizer` 작성 안내, 코드와 결과 검토, 논문 그림 24 확인.
 - **Claude Code가 쓴 것:** `MultiheadAttention`과 FT-Transformer의 나머지 부분(블록, 초기화, residual dropout), MLP, 데이터 분할, 학습, 탐색, 저장, 집계, 그림 코드, 테스트, Colab 노트북, 결정 기록과 이 README의 초안.
 
 ## 참고
